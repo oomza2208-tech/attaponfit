@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตารางเช็กลิสต์ออกกำลังกายและการกิน ปี 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, sans-serif;
+      background-color: #0f1115;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+    body.screen-locked {
+      overflow: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tap-btn {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tap-btn:active { transform: scale(0.97); }
+
+    /* Strict z-index hierarchy to prevent overlapping click traps */
+    #appShell { z-index: 1; position: relative; pointer-events: auto; }
+    #exerciseModal { z-index: 40; position: fixed; inset: 0; pointer-events: auto; }
+    #pinSettingsModal { z-index: 50; position: fixed; inset: 0; pointer-events: auto; }
+    #confirmModal { z-index: 60; position: fixed; inset: 0; pointer-events: auto; }
+    #lightboxModal { z-index: 70; position: fixed; inset: 0; pointer-events: auto; }
+    #lockOverlay { z-index: 85; position: fixed; inset: 0; pointer-events: auto; }
+    #errorBanner { z-index: 95; position: fixed; pointer-events: auto; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f1115] text-gray-100 antialiased selection:bg-[#facc15] selection:text-black">
+
+  <!-- Non-blocking global error banner -->
+  <div id="errorBanner" class="hidden top-3 left-1/2 -translate-x-1/2 w-[94vw] max-w-2xl bg-rose-950/95 border border-rose-500/60 text-rose-100 rounded-2xl px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
+    <span id="errorBannerText" class="font-semibold break-words">เกิดข้อผิดพลาดในหน้าเว็บ</span>
+    <button id="dismissErrorBtn" type="button" class="tap-btn px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-white font-bold flex-shrink-0">ปิด</button>
+  </div>
+
+  <!-- Hidden file input for uploading real exercise images -->
+  <input type="file" id="exerciseImageInput" accept="image/*" class="hidden" />
+  <!-- Hidden file input for JSON backup restore -->
+  <input type="file" id="jsonImportInput" accept="application/json,.json" class="hidden" />
+
+  <!-- Main Application Shell (Opens directly into the 2027 checklist) -->
+  <div id="appShell">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-20 bg-[#12151b]/95 backdrop-blur border-b border-[#2a2f3a]">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-[#facc15] text-black font-extrabold flex items-center justify-center text-sm flex-shrink-0">27</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold text-white truncate">เช็กลิสต์ 2027</h1>
+              <span id="pinStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#facc15]/15 text-[#facc15] border border-[#facc15]/30">PIN พร้อมใช้ (เริ่มต้น 1234)</span>
+              <span id="saveIndicator" class="opacity-0 transition-opacity text-[11px] font-bold text-emerald-400">บันทึกแล้ว</span>
+            </div>
+            <p class="text-[11px] text-gray-400 truncate">เวท 5 ท่า (15–18 ครั้ง) • คาร์ดิโอ (กระโดดเชือก) • โปรตีน 150–175g • มื้อ 07:30 / 12:00 / 18:30</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button id="openGuideBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold">
+            ดูท่าซ้อม (11)
+          </button>
+          <button id="viewToggleBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] hover:border-[#facc15] text-xs font-bold text-white">
+            ตารางปฏิทิน
+          </button>
+          <button id="exportJsonBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] hover:border-emerald-400 text-xs font-bold text-emerald-300">
+            สำรอง JSON
+          </button>
+          <button id="importJsonBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] hover:border-sky-400 text-xs font-bold text-sky-300">
+            นำเข้า JSON
+          </button>
+          <button id="openPinSettingsBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] hover:border-[#facc15] text-xs font-bold text-white">
+            ตั้งรหัส PIN
+          </button>
+          <button id="lockScreenBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 hover:bg-rose-500/25 text-xs font-bold text-rose-200">
+            ล็อกหน้าจอ
+          </button>
+        </div>
+      </div>
+
+      <!-- 12-Month Navigation Bar -->
+      <div class="border-t border-[#222731] bg-[#0f1115]">
+        <div id="monthTabs" class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+      <!-- Monthly Stats & Inputs -->
+      <section class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="monthHeading" class="text-xl sm:text-2xl font-extrabold text-white">มกราคม 2027</h2>
+            <p id="monthSubheading" class="text-xs text-gray-400">เริ่มต้นวันศุกร์ • 31 วัน</p>
+          </div>
+          <button id="resetMonthBtn" type="button" class="tap-btn px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 hover:bg-rose-500/25 text-xs font-bold text-rose-200">
+            รีเซ็ตเดือนนี้
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">วันที่ทำครบเป้า</div>
+            <div id="statCompleteDays" class="text-xl font-extrabold text-[#facc15] mt-0.5">0 / 31</div>
+          </div>
+          <div class="bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">เช็กมื้อตรงเวลา</div>
+            <div id="statMealChecks" class="text-xl font-extrabold text-emerald-400 mt-0.5">0 / 93</div>
+          </div>
+          <div class="bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">น้ำหนักต้นเดือน (กก.)</div>
+            <input id="startWeightInput" type="number" step="0.1" placeholder="0.0"
+              class="mt-1 w-full bg-transparent text-lg font-extrabold text-white focus:outline-none border-b border-[#2a2f3a] focus:border-[#facc15]" />
+          </div>
+          <div class="bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">น้ำหนักปลายเดือน (กก.)</div>
+            <input id="endWeightInput" type="number" step="0.1" placeholder="0.0"
+              class="mt-1 w-full bg-transparent text-lg font-extrabold text-white focus:outline-none border-b border-[#2a2f3a] focus:border-[#facc15]" />
+          </div>
+        </div>
+
+        <div>
+          <label for="monthNotesInput" class="block text-[11px] font-bold text-gray-400 mb-1">โน้ตประจำเดือน</label>
+          <input id="monthNotesInput" type="text" placeholder="บันทึกความรู้สึก พลังงาน หรือเป้าหมายของเดือนนี้..."
+            class="w-full px-3.5 py-2 rounded-xl bg-[#0f1115] border border-[#2a2f3a] focus:border-[#facc15] focus:outline-none text-xs sm:text-sm text-white" />
+        </div>
+      </section>
+
+      <!-- Mobile Card View -->
+      <section id="cardViewContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></section>
+
+      <!-- Desktop Calendar Grid View -->
+      <section id="gridViewContainer" class="hidden bg-[#181b21] border border-[#2a2f3a] rounded-2xl overflow-hidden">
+        <div class="grid grid-cols-7 bg-[#12151b] border-b border-[#2a2f3a] text-center text-xs font-extrabold text-gray-300">
+          <div class="py-2.5">จันทร์</div>
+          <div class="py-2.5">อังคาร</div>
+          <div class="py-2.5">พุธ</div>
+          <div class="py-2.5">พฤหัสบดี</div>
+          <div class="py-2.5">ศุกร์</div>
+          <div class="py-2.5 text-[#facc15]">เสาร์</div>
+          <div class="py-2.5 text-[#facc15]">อาทิตย์</div>
+        </div>
+        <div id="calendarGridBody" class="grid grid-cols-7 divide-x divide-y divide-[#2a2f3a]"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Exercise Guide Modal (ALL 11 Exercises Immediately Visible) -->
+  <div id="exerciseModal" class="hidden bg-black/80 backdrop-blur-sm items-center justify-center p-2 sm:p-4">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 sm:px-6 py-3.5 border-b border-[#2a2f3a] flex items-center justify-between gap-3 bg-[#12151b]">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-[#facc15]">โพยท่าซ้อมประจำวัน (ครบ 11 ท่า)</h2>
+          <p class="text-[11px] sm:text-xs text-gray-400">วอร์มอัพ 6 ท่า + เวทฟูลบอดี้ 5 ท่า • แตะที่การ์ดเพื่อดูภาพขยายหรืออัปโหลดรูปจริง</p>
+        </div>
+        <button id="closeGuideBtn" type="button" aria-label="ปิดหน้าต่าง" class="tap-btn w-9 h-9 rounded-xl bg-[#181b21] border border-[#2a2f3a] hover:border-[#facc15] text-white font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div id="guideContent" class="p-4 sm:p-6 overflow-y-auto space-y-6"></div>
+    </div>
+  </div>
+
+  <!-- User Management Modal (Super Admin Only for Create/Edit/Delete) -->
+  <div id="userMgmtModal" class="hidden bg-black/80 backdrop-blur-sm items-center justify-center p-3 sm:p-4">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2a2f3a] flex items-center justify-between bg-[#12151b]">
+        <div>
+          <h3 class="text-base font-extrabold text-[#facc15]">จัดการผู้ใช้และสิทธิ์</h3>
+          <p class="text-[11px] text-gray-400">เฉพาะ Super Admin (Attapon) เท่านั้นที่สร้าง แก้ไข หรือลบโปรไฟล์ได้</p>
+        </div>
+        <button id="closeUsersModalBtn" type="button" class="tap-btn w-9 h-9 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-white font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-5">
+        <div id="usersListContainer" class="space-y-2.5"></div>
+
+        <form id="createProfileForm" class="bg-[#0f1115] border border-[#2a2f3a] rounded-2xl p-4 space-y-3">
+          <div class="text-xs font-extrabold text-white">สร้างโปรไฟล์ใหม่</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="newUserNameInput" type="text" maxlength="30" placeholder="ชื่อผู้ใช้"
+              class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-semibold" />
+            <select id="newUserRoleSelect" class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-semibold">
+              <option value="editor">Editor (แก้ไขได้)</option>
+              <option value="viewer">Viewer (ดูอย่างเดียว)</option>
+            </select>
+            <input id="newUserPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN (4–6 ตัว)"
+              class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-extrabold tracking-[0.2em]" />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div id="createProfileStatus" class="hidden text-xs font-bold"></div>
+            <button type="submit" class="tap-btn ml-auto px-4 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold">สร้างโปรไฟล์</button>
+          </div>
+        </form>
+
+        <form id="editProfileForm" class="bg-[#0f1115] border border-[#2a2f3a] rounded-2xl p-4 space-y-3">
+          <div class="text-xs font-extrabold text-white">แก้ไขโปรไฟล์ / เปลี่ยน PIN</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <select id="editUserSelect" class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-semibold"></select>
+            <input id="editUserNameInput" type="text" maxlength="30" placeholder="ชื่อผู้ใช้"
+              class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-semibold" />
+            <select id="editUserRoleSelect" class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-semibold">
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <input id="editUserPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN ใหม่ (เว้นว่างได้)"
+              class="px-3 py-2 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-xs text-white font-extrabold tracking-[0.2em]" />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div id="editProfileStatus" class="hidden text-xs font-bold"></div>
+            <button type="submit" class="tap-btn ml-auto px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black text-xs font-extrabold">บันทึกการแก้ไข</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Reset Confirmation Modal -->
+  <div id="confirmModal" class="hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white">ยืนยันการรีเซ็ตข้อมูลเดือนนี้?</h3>
+      <p id="confirmModalDesc" class="text-xs text-gray-400 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="tap-btn px-4 py-2 rounded-xl bg-[#0f1115] border border-[#2a2f3a] text-xs font-bold text-gray-200">ยกเลิก</button>
+        <button id="confirmResetBtn" type="button" class="tap-btn px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-extrabold text-white">ยืนยันรีเซ็ต</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxModal" class="hidden bg-black/90 backdrop-blur-sm items-center justify-center p-3 sm:p-6">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 sm:px-5 py-3 border-b border-[#2a2f3a] flex items-center justify-between gap-3 bg-[#12151b]">
+        <div>
+          <h3 id="lightboxTitle" class="text-sm sm:text-base font-extrabold text-[#facc15]"></h3>
+          <p id="lightboxMeta" class="text-[11px] text-gray-400"></p>
+        </div>
+        <button id="closeLightboxBtn" type="button" class="tap-btn w-9 h-9 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <div id="lightboxVisual" class="rounded-2xl bg-[#0f1115] border border-[#2a2f3a] p-4 flex items-center justify-center min-h-[240px]"></div>
+        <p id="lightboxTip" class="text-xs sm:text-sm text-gray-200 leading-relaxed bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-3.5"></p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="lightboxResetImgBtn" type="button" class="tap-btn px-3.5 py-2 rounded-xl bg-[#0f1115] border border-[#2a2f3a] hover:border-rose-400 text-xs font-bold text-rose-300 disabled:opacity-40">
+            ใช้ภาพลายเส้นเริ่มต้น
+          </button>
+          <button id="lightboxUploadBtn" type="button" class="tap-btn px-4 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold">
+            อัปโหลดรูปภาพจริง
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Setup / Change Modal -->
+  <div id="pinSettingsModal" class="hidden bg-black/80 backdrop-blur-sm items-center justify-center p-3 sm:p-4">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2a2f3a] flex items-center justify-between bg-[#12151b]">
+        <div>
+          <h3 class="text-base font-extrabold text-[#facc15]">ตั้งค่า / เปลี่ยนรหัส PIN ล็อกหน้าจอ</h3>
+          <p class="text-[11px] text-gray-400">รหัสเริ่มต้นคือ 1234 • กำหนดเองได้ 4 ตัวขึ้นไป</p>
+        </div>
+        <button id="closePinSettingsBtn" type="button" class="tap-btn w-9 h-9 rounded-xl bg-[#181b21] border border-[#2a2f3a] text-white font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="space-y-3">
+          <div>
+            <label for="currentPinVerifyInput" class="block text-xs font-bold text-gray-300 mb-1">รหัส PIN ปัจจุบัน</label>
+            <input id="currentPinVerifyInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="ค่าเริ่มต้น 1234"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f1115] border border-[#2a2f3a] focus:border-[#facc15] focus:outline-none text-sm text-white font-extrabold tracking-[0.25em]" />
+          </div>
+          <div>
+            <label for="newPinInput" class="block text-xs font-bold text-gray-300 mb-1">รหัส PIN ใหม่ (4 ตัวขึ้นไป)</label>
+            <input id="newPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="เช่น 2580"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f1115] border border-[#2a2f3a] focus:border-[#facc15] focus:outline-none text-sm text-white font-extrabold tracking-[0.25em]" />
+          </div>
+          <div>
+            <label for="confirmNewPinInput" class="block text-xs font-bold text-gray-300 mb-1">ยืนยันรหัส PIN ใหม่</label>
+            <input id="confirmNewPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="กรอกซ้ำอีกครั้ง"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f1115] border border-[#2a2f3a] focus:border-[#facc15] focus:outline-none text-sm text-white font-extrabold tracking-[0.25em]" />
+          </div>
+        </div>
+
+        <div id="pinSettingsStatus" role="status" aria-live="polite" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-bold"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="resetDefaultPinBtn" type="button" class="tap-btn px-3 py-2 rounded-xl bg-[#0f1115] border border-[#2a2f3a] hover:border-amber-400 text-xs font-bold text-amber-300">
+            รีเซ็ตเป็น 1234
+          </button>
+          <button id="saveNewPinBtn" type="button" class="tap-btn px-4 py-2.5 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold">
+            บันทึกรหัส PIN ใหม่
+          </button>
+        </div>
+
+        <p class="text-[11px] text-gray-400 leading-relaxed border-t border-[#2a2f3a] pt-3">
+          หมายเหตุ: การล็อก PIN ฝั่งเบราว์เซอร์ (localStorage / หน่วยความจำชั่วคราว) ใช้สำหรับล็อกหน้าจอหรือกันคนกดเล่นทั่วไป ไม่ใช่ระบบความปลอดภัยระดับองค์กร
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lock Screen Overlay Modal -->
+  <div id="lockOverlay" class="hidden bg-[#0f1115]/95 backdrop-blur-md items-center justify-center p-4">
+    <div class="bg-[#181b21] border border-[#2a2f3a] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#facc15]/15 border border-[#facc15]/30 text-[#facc15] text-xs font-extrabold">
+          <span>LOCKED</span>
+          <span>•</span>
+          <span>เช็กลิสต์ 2027</span>
+        </div>
+        <h2 class="text-xl font-extrabold text-white">หน้าจอถูกล็อกอยู่</h2>
+        <p class="text-xs text-gray-400 leading-relaxed">
+          กรอกรหัส PIN (4 ตัวขึ้นไป • ค่าเริ่มต้น <strong class="text-[#facc15]">1234</strong>) เพื่อปลดล็อกและกลับมาใช้งานต่อ
+        </p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="unlockPinInput" class="block text-xs font-bold text-gray-300 mb-1.5">รหัส PIN</label>
+          <input id="unlockPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="••••"
+            class="w-full px-3.5 py-3 rounded-xl bg-[#0f1115] border border-[#2a2f3a] focus:border-[#facc15] focus:outline-none text-base text-white font-extrabold tracking-[0.35em]" />
+        </div>
+
+        <div id="unlockStatusMsg" role="status" aria-live="polite" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/40 px-3.5 py-2.5 text-xs font-bold text-rose-300"></div>
+
+        <button id="unlockSubmitBtn" type="button" class="tap-btn w-full py-3 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-black text-sm font-extrabold shadow-lg shadow-yellow-500/10">
+          ปลดล็อกหน้าจอ
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-[#2a2f3a] flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+        <button id="forgotResetPinBtn" type="button" class="tap-btn text-amber-300 hover:underline font-bold">ลืม PIN? รีเซ็ตกลับเป็น 1234</button>
+        <button id="lockOpenPinSettingsBtn" type="button" class="tap-btn text-[#facc15] hover:underline font-bold">ตั้งค่า PIN</button>
+      </div>
+
+      <p class="text-[11px] text-gray-500 leading-relaxed">
+        หมายเหตุ: ระบบล็อก PIN นี้ทำงานฝั่งเบราว์เซอร์ (localStorage / หน่วยความจำสำรองใน iframe) เพื่อป้องกันการกดเล่นทั่วไป ไม่ใช่ระบบความปลอดภัยระดับองค์กร
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const YEAR = 2027;
+      const STORAGE_KEY = 'wc_2027_state_v1';
+      const IMAGES_KEY = 'wc_2027_images_v1';
+      const PIN_KEY = 'wc_2027_lock_pin_v1';
+      const LOCK_STATE_KEY = 'wc_2027_is_locked_v1';
+      const DEFAULT_PIN = '1234';
+
+      const THAI_MONTHS = [
+        'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+        'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+      ];
+
+      const WORKOUT_CHECKS = [
+        { id: 'workout_5', label: 'วอร์ม + เวท 5 ท่า (15–18)' },
+        { id: 'cardio_jump', label: 'คาร์ดิโอ (กระโดดเชือก)' },
+        { id: 'protein_goal', label: 'โปรตีน 150–175g' }
+      ];
+
+      const MEAL_CHECKS = [
+        { id: 'meal_0730', label: 'เช้า 07:30' },
+        { id: 'meal_1200', label: 'กลางวัน 12:00' },
+        { id: 'meal_1830', label: 'เย็น 18:30' }
+      ];
+
+      const WARMUP_EXERCISES = [
+        { id: 'wu_1', name: '1. Arm Circles (หมุนแขน)', focus: 'หัวไหล่และแขน', reps: '15–18 ครั้ง', stepType: 'arm_circles', tip: 'กางแขนระดับไหล่ หมุนเป็นวงกลมช้าๆ ทั้งไปข้างหน้าและถอยหลัง' },
+        { id: 'wu_2', name: '2. Torso Twists (บิดลำตัว)', focus: 'แกนกลางและหลัง', reps: '15–18 ครั้ง', stepType: 'torso_twists', tip: 'เท้ากว้างระดับไหล่ บิดช่วงอกซ้าย-ขวาโดยไม่เหวี่ยงสะโพกตาม' },
+        { id: 'wu_3', name: '3. Bodyweight Squat (สควอทตัวเปล่า)', focus: 'ต้นขาและข้อเข่า', reps: '15–18 ครั้ง', stepType: 'bw_squat', tip: 'ส่งสะโพกไปด้านหลัง อกตั้งตรง เข่าไม่หุบเข้าด้านใน' },
+        { id: 'wu_4', name: '4. Calf Raises / Toe Stand (เขย่งยืนด้วยปลายเท้า)', focus: 'ข้อเท้าและน่อง (เตรียมกระโดดเชือก)', reps: '15–18 ครั้ง', stepType: 'calf_raise', tip: 'เขย่งยกส้นเท้าขึ้นสุด ค้าง 1 วิ แล้วค่อยๆ วางลงเพื่อยืดและวอร์มข้อเท้า' },
+        { id: 'wu_5', name: '5. Hip Circles (หมุนข้อสะโพก)', focus: 'ข้อสะโพก', reps: 'ข้างละ 10–12 ครั้ง', stepType: 'hip_circles', tip: 'ยกเข่าขึ้นแล้ววาดวงกลมเปิดสะโพกออกด้านนอกอย่างมั่นคง' },
+        { id: 'wu_6', name: '6. High Knee March (เดินยกเข่าสูง)', focus: 'ชีพจรและการทรงตัว', reps: '30–45 วินาที', stepType: 'high_knee', tip: 'ยกเข่าสลับขึ้นระดับสะโพก แกว่งแขนตามธรรมชาติ' }
+      ];
+
+      const DUMBBELL_EXERCISES = [
+        { id: 'db_1', name: '1. Dumbbell Goblet Squat', focus: 'ขาหน้า • ก้น • แกนกลาง', reps: '15–18 ครั้ง', stepType: 'goblet_squat', tip: 'อุ้มดัมเบลล์ชิดอก ยืดอกตรง ย่อลงช้าๆ แล้วดันส้นเท้าขึ้นให้สุด' },
+        { id: 'db_2', name: '2. Dumbbell Romanian Deadlift (RDL)', focus: 'ขาหลัง • ก้น • หลังล่าง', reps: '15–18 ครั้ง', stepType: 'rdl', tip: 'พับสะโพกไปด้านหลัง หลังตรงไม่โค้ง ดัมเบลล์แนบหน้าแข้ง' },
+        { id: 'db_3', name: '3. Dumbbell Bent-Over Row', focus: 'แผ่นหลัง • ปีก • หน้าแขน', reps: '15–18 ครั้ง', stepType: 'row', tip: 'โน้มลำตัว ดึงศอกแนบลำตัว บีบสะบักเข้าหากันทุกครั้ง' },
+        { id: 'db_4', name: '4. Dumbbell Overhead Press', focus: 'หัวไหล่ • ไหล่หน้า • แขนหลัง', reps: '15–18 ครั้ง', stepType: 'press', tip: 'เกร็งหน้าท้อง ดันดัมเบลล์ขึ้นเหนือศีรษะ ไม่แอ่นหลังล่าง' },
+        { id: 'db_5', name: '5. Dumbbell Floor Press', focus: 'อก • แขนหลัง • หัวไหล่', reps: '15–18 ครั้ง', stepType: 'floor_press', tip: 'นอนราบกับพื้น ศอกทำมุมประมาณ 45° ดันขึ้นจนแขนตึงแต่ไม่ล็อกศอก' }
+      ];
+
+      const ALL_EXERCISES = WARMUP_EXERCISES.concat(DUMBBELL_EXERCISES);
+
+      // Safe storage with in-memory fallback for sandboxed iframes
+      const memoryStore = Object.create(null);
+      function safeGet(key) {
+        try { return window.localStorage.getItem(key); }
+        catch (_) { return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null; }
+      }
+      function safeSet(key, value) {
+        memoryStore[key] = value;
+        try { window.localStorage.setItem(key, value); return true; }
+        catch (_) { return false; }
+      }
+      function safeRemove(key) {
+        delete memoryStore[key];
+        try { window.localStorage.removeItem(key); }
+        catch (_) {}
+      }
+
+      // Non-blocking error banner
+      function showErrorBanner(msg) {
+        const banner = document.getElementById('errorBanner');
+        const text = document.getElementById('errorBannerText');
+        if (!banner || !text) return;
+        text.textContent = String(msg || 'เกิดข้อผิดพลาด');
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      }
+
+      if (!window.__WC2027_ERR_BOUND__) {
+        window.__WC2027_ERR_BOUND__ = true;
+        window.addEventListener('error', function (e) {
+          showErrorBanner(e && e.message ? e.message : 'เกิดข้อผิดพลาดในหน้าเว็บ');
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          const reason = e && e.reason ? (e.reason.message || String(e.reason)) : 'Promise rejected';
+          showErrorBanner(reason);
+        });
+      }
+
+      // PIN hashing (SHA-256 with deterministic fallback for restricted contexts)
+      async function hashPin(pin, salt) {
+        const payload = String(salt || 'salt_2027') + ':' + String(pin || '');
+        try {
+          if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+            return 'sha256_' + Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          }
+        } catch (_) {}
+        let h = 2166136261;
+        for (let i = 0; i < payload.length; i++) {
+          h ^= payload.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return 'fb_' + (h >>> 0).toString(16);
+      }
+
+      // Application state
+      let customImages = Object.create(null);
+      let activeLightboxExerciseId = null;
+      let pendingUploadExerciseId = null;
+      let saveTimer = null;
+      let pinRecord = null;
+      let isScreenLocked = false;
+
+      const appState = {
+        currentMonth: 0,
+        viewMode: 'list',
+        data: Object.create(null)
+      };
+
+      function getMonthKey(monthIdx) {
+        return YEAR + '-' + String(monthIdx + 1).padStart(2, '0');
+      }
+
+      function ensureMonthData(monthIdx) {
+        const key = getMonthKey(monthIdx);
+        if (!appState.data[key] || typeof appState.data[key] !== 'object') {
+          appState.data[key] = { checks: {}, startWeight: '', endWeight: '', notes: '' };
+        }
+        if (!appState.data[key].checks || typeof appState.data[key].checks !== 'object') {
+          appState.data[key].checks = {};
+        }
+        return appState.data[key];
+      }
+
+      async function ensurePinRecord(forceReset) {
+        const salt = 'wc2027_pin_salt';
+        if (!forceReset) {
+          try {
+            const raw = safeGet(PIN_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.hash && parsed.salt) {
+                pinRecord = {
+                  salt: String(parsed.salt),
+                  hash: String(parsed.hash),
+                  isDefault: !!parsed.isDefault
+                };
+                return pinRecord;
+              }
+            }
+          } catch (_) {}
+        }
+        const hash = await hashPin(DEFAULT_PIN, salt);
+        pinRecord = { salt: salt, hash: hash, isDefault: true };
+        safeSet(PIN_KEY, JSON.stringify(pinRecord));
+        return pinRecord;
+      }
+
+      async function verifyPin(inputPin) {
+        const clean = String(inputPin || '').trim();
+        if (!clean) return false;
+        const rec = pinRecord || await ensurePinRecord(false);
+        const computed = await hashPin(clean, rec.salt);
+        if (computed === rec.hash) return true;
+        if (rec.isDefault && clean === DEFAULT_PIN) return true;
+        return false;
+      }
+
+      function updatePinBadge() {
+        const badge = document.getElementById('pinStatusBadge');
+        if (!badge) return;
+        if (pinRecord && pinRecord.isDefault) {
+          badge.textContent = 'PIN เริ่มต้น: 1234';
+        } else {
+          badge.textContent = 'ตั้ง PIN ส่วนตัวแล้ว';
+        }
+      }
+
+      function setLockState(locked, persist) {
+        isScreenLocked = !!locked;
+        if (persist) {
+          safeSet(LOCK_STATE_KEY, isScreenLocked ? '1' : '0');
+        }
+        document.body.classList.toggle('screen-locked', isScreenLocked);
+
+        const overlay = document.getElementById('lockOverlay');
+        if (!overlay) return;
+        if (isScreenLocked) {
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+          overlay.style.display = 'flex';
+          const inp = document.getElementById('unlockPinInput');
+          const status = document.getElementById('unlockStatusMsg');
+          if (status) status.classList.add('hidden');
+          if (inp) {
+            inp.value = '';
+            setTimeout(function () { try { inp.focus(); } catch (_) {} }, 40);
+          }
+        } else {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+          overlay.style.display = 'none';
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = safeGet(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.currentMonth === 'number' && parsed.currentMonth >= 0 && parsed.currentMonth < 12) {
+              appState.currentMonth = parsed.currentMonth;
+            }
+            appState.viewMode = parsed.viewMode === 'grid' ? 'grid' : 'list';
+            if (parsed.data && typeof parsed.data === 'object') appState.data = parsed.data;
+          }
+        } catch (_) {}
+      }
+
+      function saveState(showToast) {
+        safeSet(STORAGE_KEY, JSON.stringify({
+          currentMonth: appState.currentMonth,
+          viewMode: appState.viewMode,
+          data: appState.data
+        }));
+        if (showToast) {
+          const ind = document.getElementById('saveIndicator');
+          if (ind) {
+            ind.classList.remove('opacity-0');
+            ind.classList.add('opacity-100');
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(function () {
+              ind.classList.remove('opacity-100');
+              ind.classList.add('opacity-0');
+            }, 1300);
+          }
+        }
+      }
+
+      function loadImages() {
+        try {
+          const raw = safeGet(IMAGES_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') customImages = parsed;
+        } catch (_) {}
+      }
+
+      function saveImages() {
+        const ok = safeSet(IMAGES_KEY, JSON.stringify(customImages));
+        if (!ok) {
+          showErrorBanner('พื้นที่เก็บข้อมูลในเบราว์เซอร์เต็ม ไม่สามารถบันทึกรูปภาพเพิ่มได้');
+          return false;
+        }
+        return true;
+      }
+
+      function hideAllModals() {
+        ['#exerciseModal', '#pinSettingsModal', '#confirmModal', '#lightboxModal'].forEach(function (sel) {
+          const el = document.querySelector(sel);
+          if (!el) return;
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+          el.style.display = 'none';
+          el.style.pointerEvents = 'auto';
+        });
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        el.style.display = 'flex';
+        el.style.pointerEvents = 'auto';
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+        el.style.display = 'none';
+      }
+
+      // Clean 3-step SVG exercise diagrams
+      function buildExerciseSvg(stepType) {
+        const figures = {
+          arm_circles: [
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="47" y="33" width="26" height="34" rx="6" fill="#facc15"/><path d="M47 40 L14 40 M73 40 L106 40" stroke="#facc15" stroke-width="8" stroke-linecap="round"/><rect x="47" y="67" width="26" height="14" rx="3" fill="#111827"/><path d="M53 81 L51 114 M67 81 L69 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="47" y="33" width="26" height="34" rx="6" fill="#facc15"/><path d="M47 40 L14 40 M73 40 L106 40" stroke="#facc15" stroke-width="8" stroke-linecap="round"/><path d="M24 25 A16 16 0 1 1 14 46" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><path d="M96 25 A16 16 0 1 0 106 46" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><path d="M53 81 L51 114 M67 81 L69 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="47" y="33" width="26" height="34" rx="6" fill="#facc15"/><path d="M47 40 L18 32 M73 40 L102 32" stroke="#facc15" stroke-width="8" stroke-linecap="round"/><path d="M53 81 L51 114 M67 81 L69 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          torso_twists: [
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="46" y="33" width="28" height="34" rx="6" fill="#facc15"/><path d="M46 42 L34 55 L46 60 M74 42 L86 55 L74 60" fill="none" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="46" y="67" width="28" height="14" rx="3" fill="#111827"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="49" y="33" width="22" height="34" rx="6" fill="#facc15"/><path d="M30 50 Q60 36 90 50" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="5 3"/><path d="M84 44 L92 50 L83 55" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><rect x="47" y="67" width="26" height="14" rx="3" fill="#111827"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="22" r="9" fill="#facc15"/><rect x="49" y="33" width="22" height="34" rx="6" fill="#facc15"/><path d="M90 50 Q60 64 30 50" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="5 3"/><path d="M36 44 L28 50 L37 55" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><rect x="47" y="67" width="26" height="14" rx="3" fill="#111827"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          bw_squat: [
+            '<circle cx="58" cy="20" r="8.5" fill="#facc15"/><path d="M58 29 L58 66" stroke="#facc15" stroke-width="14" stroke-linecap="round"/><path d="M58 38 L92 42" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><path d="M58 66 L56 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/>',
+            '<circle cx="52" cy="48" r="8.5" fill="#facc15"/><path d="M52 57 L40 80" stroke="#facc15" stroke-width="13" stroke-linecap="round"/><path d="M50 62 L86 64" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><path d="M40 80 L72 86 L68 114" fill="none" stroke="#facc15" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M100 56 L100 96" stroke="#facc15" stroke-width="4" stroke-linecap="round"/><path d="M94 89 L100 98 L106 89" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>',
+            '<circle cx="58" cy="20" r="8.5" fill="#facc15"/><path d="M58 29 L58 66" stroke="#facc15" stroke-width="14" stroke-linecap="round"/><path d="M58 38 L92 42" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><path d="M58 66 L56 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/><path d="M100 92 L100 52" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/><path d="M94 59 L100 50 L106 59" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>'
+          ],
+          calf_raise: [
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><rect x="47" y="68" width="26" height="13" rx="3" fill="#111827"/><path d="M53 81 L53 114 M67 81 L67 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="14" r="9" fill="#facc15"/><rect x="47" y="25" width="26" height="36" rx="6" fill="#facc15"/><rect x="47" y="61" width="26" height="13" rx="3" fill="#111827"/><path d="M53 74 L53 102 L61 114 M67 74 L67 102 L75 114" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M96 96 L96 58" stroke="#facc15" stroke-width="4" stroke-linecap="round"/><path d="M90 65 L96 56 L102 65" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>',
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><rect x="47" y="68" width="26" height="13" rx="3" fill="#111827"/><path d="M53 81 L53 114 M67 81 L67 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          hip_circles: [
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M67 76 L92 66 L86 92" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M74 52 A22 22 0 1 1 66 86" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><path d="M53 81 L52 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          high_knee: [
+            '<circle cx="60" cy="21" r="9" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="20" r="9" fill="#facc15"/><rect x="47" y="31" width="26" height="36" rx="6" fill="#facc15"/><path d="M67 74 L92 58 L84 86" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 40 L34 62" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><path d="M53 81 L52 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/><path d="M98 76 L98 46" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>',
+            '<circle cx="60" cy="20" r="9" fill="#facc15"/><rect x="47" y="31" width="26" height="36" rx="6" fill="#facc15"/><path d="M53 74 L28 58 L36 86" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M73 40 L86 62" stroke="#38bdf8" stroke-width="7" stroke-linecap="round"/><path d="M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          goblet_squat: [
+            '<circle cx="60" cy="21" r="8.5" fill="#facc15"/><rect x="47" y="32" width="26" height="35" rx="6" fill="#facc15"/><rect x="52" y="38" width="16" height="22" rx="3" fill="#64748b"/><path d="M53 80 L52 114 M67 80 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="40" r="8.5" fill="#facc15"/><rect x="47" y="51" width="26" height="28" rx="6" fill="#facc15"/><rect x="52" y="54" width="16" height="20" rx="3" fill="#64748b"/><path d="M47 79 L36 96 L36 114 M73 79 L84 96 L84 114" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M102 52 L102 96" stroke="#facc15" stroke-width="4" stroke-linecap="round"/><path d="M96 89 L102 98 L108 89" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>',
+            '<circle cx="60" cy="21" r="8.5" fill="#facc15"/><rect x="47" y="32" width="26" height="35" rx="6" fill="#facc15"/><rect x="52" y="38" width="16" height="22" rx="3" fill="#64748b"/><path d="M53 80 L52 114 M67 80 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/><path d="M102 94 L102 50" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>'
+          ],
+          rdl: [
+            '<circle cx="56" cy="20" r="8.5" fill="#facc15"/><path d="M56 29 L56 68" stroke="#facc15" stroke-width="14" stroke-linecap="round"/><path d="M56 42 L56 80" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="49" y="76" width="14" height="10" rx="2" fill="#94a3b8"/><path d="M56 68 L56 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/>',
+            '<circle cx="88" cy="56" r="8.5" fill="#facc15"/><path d="M44 66 L82 58" stroke="#facc15" stroke-width="13" stroke-linecap="round"/><path d="M74 62 L76 96" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="69" y="92" width="14" height="10" rx="2" fill="#facc15"/><path d="M44 66 L42 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/><path d="M76 34 Q54 24 38 42" fill="none" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>',
+            '<circle cx="56" cy="20" r="8.5" fill="#facc15"/><path d="M56 29 L56 68" stroke="#facc15" stroke-width="14" stroke-linecap="round"/><rect x="49" y="76" width="14" height="10" rx="2" fill="#94a3b8"/><path d="M56 68 L56 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/><path d="M100 94 L100 46" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>'
+          ],
+          row: [
+            '<circle cx="86" cy="54" r="8.5" fill="#facc15"/><path d="M42 66 L80 56" stroke="#facc15" stroke-width="13" stroke-linecap="round"/><path d="M70 62 L70 96" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="63" y="92" width="14" height="10" rx="2" fill="#94a3b8"/><path d="M42 66 L44 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/>',
+            '<circle cx="86" cy="54" r="8.5" fill="#facc15"/><path d="M42 66 L80 56" stroke="#facc15" stroke-width="13" stroke-linecap="round"/><path d="M70 62 L56 54 L66 72" fill="none" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="60" y="68" width="14" height="10" rx="2" fill="#facc15"/><path d="M42 66 L44 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/><path d="M98 84 L98 52" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>',
+            '<circle cx="86" cy="54" r="8.5" fill="#facc15"/><path d="M42 66 L80 56" stroke="#facc15" stroke-width="13" stroke-linecap="round"/><rect x="63" y="92" width="14" height="10" rx="2" fill="#94a3b8"/><path d="M42 66 L44 114" stroke="#facc15" stroke-width="9" stroke-linecap="round"/>'
+          ],
+          press: [
+            '<circle cx="60" cy="21" r="8.5" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M47 42 L26 42 L26 26 M73 42 L94 42 L94 26" fill="none" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="20" width="16" height="9" rx="2" fill="#94a3b8"/><rect x="86" y="20" width="16" height="9" rx="2" fill="#94a3b8"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="24" r="8.5" fill="#facc15"/><rect x="47" y="35" width="26" height="36" rx="6" fill="#facc15"/><path d="M47 42 L34 14 M73 42 L86 14" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="26" y="8" width="16" height="9" rx="2" fill="#facc15"/><rect x="78" y="8" width="16" height="9" rx="2" fill="#facc15"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>',
+            '<circle cx="60" cy="21" r="8.5" fill="#facc15"/><rect x="47" y="32" width="26" height="36" rx="6" fill="#facc15"/><path d="M47 42 L26 42 L26 26 M73 42 L94 42 L94 26" fill="none" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M53 81 L52 114 M67 81 L68 114" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>'
+          ],
+          floor_press: [
+            '<line x1="12" y1="108" x2="108" y2="108" stroke="#475569" stroke-width="3"/><circle cx="28" cy="96" r="8" fill="#facc15"/><rect x="38" y="90" width="44" height="16" rx="5" fill="#facc15"/><path d="M82 96 L98 76 L104 106" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 90 L54 74" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="45" y="66" width="18" height="9" rx="2" fill="#94a3b8"/>',
+            '<line x1="12" y1="108" x2="108" y2="108" stroke="#475569" stroke-width="3"/><circle cx="28" cy="96" r="8" fill="#facc15"/><rect x="38" y="90" width="44" height="16" rx="5" fill="#facc15"/><path d="M82 96 L98 76 L104 106" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 90 L54 34" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="45" y="26" width="18" height="9" rx="2" fill="#facc15"/><path d="M74 68 L74 38" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>',
+            '<line x1="12" y1="108" x2="108" y2="108" stroke="#475569" stroke-width="3"/><circle cx="28" cy="96" r="8" fill="#facc15"/><rect x="38" y="90" width="44" height="16" rx="5" fill="#facc15"/><path d="M82 96 L98 76 L104 106" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 90 L54 74" stroke="#facc15" stroke-width="7" stroke-linecap="round"/><rect x="45" y="66" width="18" height="9" rx="2" fill="#94a3b8"/>'
+          ]
+        };
+
+        const steps = figures[stepType] || figures.arm_circles;
+        const labels = ['1. เริ่ม', '2. ออกแรง', '3. กลับท่า'];
+        return '<div class="grid grid-cols-3 gap-2">' + steps.map(function (svgBody, idx) {
+          return '<div class="bg-[#0f1115] border border-[#2a2f3a] rounded-xl p-2 flex flex-col items-center">'
+            + '<svg viewBox="0 0 120 124" class="w-full h-24 sm:h-28">'
+            + '<line x1="14" y1="115" x2="106" y2="115" stroke="#334155" stroke-width="2" />'
+            + svgBody
+            + '</svg>'
+            + '<span class="text-[11px] font-bold ' + (idx === 1 ? 'text-[#facc15]' : 'text-gray-300') + '">' + labels[idx] + '</span>'
+            + '</div>';
+        }).join('') + '</div>';
+      }
+
+      function renderExerciseMedia(ex, large) {
+        if (customImages[ex.id]) {
+          return '<img src="' + customImages[ex.id] + '" alt="' + ex.name + '" class="w-full ' + (large ? 'max-h-[420px]' : 'h-32') + ' object-contain rounded-xl bg-[#0f1115]" />';
+        }
+        return buildExerciseSvg(ex.stepType);
+      }
+
+      function renderGuideModal() {
+        const container = document.getElementById('guideContent');
+        if (!container) return;
+
+        function sectionBlock(title, subtitle, list) {
+          return '<div class="space-y-3">'
+            + '<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#2a2f3a] pb-2">'
+            + '<h3 class="text-base font-extrabold text-[#facc15]">' + title + '</h3>'
+            + '<span class="text-xs text-gray-400">' + subtitle + '</span>'
+            + '</div>'
+            + '<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">'
+            + list.map(function (ex) {
+                return '<div data-open-lightbox="' + ex.id + '" class="cursor-pointer bg-[#0f1115] border border-[#2a2f3a] hover:border-[#facc15] rounded-2xl p-3.5 space-y-3 transition-colors">'
+                  + '<div class="flex items-start justify-between gap-2">'
+                  + '<div><div class="text-sm font-extrabold text-white">' + ex.name + '</div><div class="text-[11px] text-gray-400">' + ex.focus + '</div></div>'
+                  + '<span class="px-2.5 py-1 rounded-lg bg-[#facc15]/15 text-[#facc15] text-[11px] font-extrabold flex-shrink-0">' + ex.reps + '</span>'
+                  + '</div>'
+                  + renderExerciseMedia(ex, false)
+                  + '<p class="text-xs text-gray-300 leading-relaxed">' + ex.tip + '</p>'
+                  + '<div class="flex items-center justify-between pt-1 border-t border-[#1e232d] text-[11px]">'
+                  + '<span class="text-[#facc15] font-bold">แตะดูภาพขยาย</span>'
+                  + '<button type="button" data-upload-ex="' + ex.id + '" class="tap-btn px-2.5 py-1 rounded-lg bg-[#181b21] border border-[#2a2f3a] hover:border-[#facc15] text-white font-bold">'
+                  + (customImages[ex.id] ? 'เปลี่ยนรูปจริง' : 'อัปโหลดรูปจริง')
+                  + '</button>'
+                  + '</div>'
+                  + '</div>';
+              }).join('')
+            + '</div>'
+            + '</div>';
+        }
+
+        container.innerHTML =
+          sectionBlock('ส่วนที่ 1: วอร์มอัพ 6 ท่า (เตรียมกล้ามเนื้อ & ข้อเท้า)', 'ทำต่อเนื่อง 5–8 นาที ก่อนกระโดดเชือกและเวท', WARMUP_EXERCISES)
+          + sectionBlock('ส่วนที่ 2: เวทฟูลบอดี้ 5 ท่าด้วยดัมเบลล์', '15–18 ครั้ง • เล่นครบ 5 ท่า พัก 60–90 วิ • 3–4 รอบ', DUMBBELL_EXERCISES);
+      }
+
+      function openLightbox(exId) {
+        const ex = ALL_EXERCISES.find(function (item) { return item.id === exId; });
+        if (!ex) return;
+        activeLightboxExerciseId = ex.id;
+        document.getElementById('lightboxTitle').textContent = ex.name;
+        document.getElementById('lightboxMeta').textContent = ex.focus + ' • ' + ex.reps;
+        document.getElementById('lightboxTip').textContent = 'ทริค: ' + ex.tip;
+        document.getElementById('lightboxVisual').innerHTML = renderExerciseMedia(ex, true);
+        document.getElementById('lightboxResetImgBtn').disabled = !customImages[ex.id];
+        openModal('lightboxModal');
+      }
+
+      function renderMonthTabs() {
+        const tabs = document.getElementById('monthTabs');
+        if (!tabs) return;
+        tabs.innerHTML = '';
+        THAI_MONTHS.forEach(function (name, idx) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = idx === appState.currentMonth;
+          btn.className = 'tap-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border '
+            + (active ? 'bg-[#facc15] text-black border-[#facc15]' : 'bg-[#181b21] text-gray-300 border-[#2a2f3a] hover:border-[#facc15]');
+          btn.textContent = (idx + 1) + '. ' + name;
+          btn.setAttribute('data-month', String(idx));
+          tabs.appendChild(btn);
+        });
+      }
+
+      function getDayScheduleTag(dateObj) {
+        const wd = dateObj.getDay();
+        if (wd === 0) return 'พักเต็มวัน';
+        if (wd === 6) return 'เวทเบา + คาร์ดิโอ';
+        if (wd === 3) return 'คาร์ดิโอล้วน';
+        return 'เวท 5 ท่า + คาร์ดิโอ';
+      }
+
+      function renderAll() {
+        renderMonthTabs();
+        const mIdx = appState.currentMonth;
+        const daysInMonth = new Date(YEAR, mIdx + 1, 0).getDate();
+        const firstDay = new Date(YEAR, mIdx, 1).getDay();
+        const mondayOffset = (firstDay + 6) % 7;
+        const mData = ensureMonthData(mIdx);
+
+        const weekdayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+        document.getElementById('monthHeading').textContent = THAI_MONTHS[mIdx] + ' ' + YEAR;
+        document.getElementById('monthSubheading').textContent =
+          'เริ่มต้นวัน' + weekdayNames[firstDay] + ' • ' + daysInMonth + ' วัน';
+
+        document.getElementById('startWeightInput').value = mData.startWeight || '';
+        document.getElementById('endWeightInput').value = mData.endWeight || '';
+        document.getElementById('monthNotesInput').value = mData.notes || '';
+
+        let completeDays = 0;
+        let mealChecksDone = 0;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dc = mData.checks[String(d)] || {};
+          if (WORKOUT_CHECKS.every(function (c) { return !!dc[c.id]; })) completeDays++;
+          MEAL_CHECKS.forEach(function (m) { if (dc[m.id]) mealChecksDone++; });
+        }
+
+        document.getElementById('statCompleteDays').textContent = completeDays + ' / ' + daysInMonth;
+        document.getElementById('statMealChecks').textContent = mealChecksDone + ' / ' + (daysInMonth * MEAL_CHECKS.length);
+
+        const viewToggleBtn = document.getElementById('viewToggleBtn');
+        const cardContainer = document.getElementById('cardViewContainer');
+        const gridContainer = document.getElementById('gridViewContainer');
+        const isGrid = appState.viewMode === 'grid';
+        viewToggleBtn.textContent = isGrid ? 'รายการการ์ด' : 'ตารางปฏิทิน';
+        cardContainer.classList.toggle('hidden', isGrid);
+        gridContainer.classList.toggle('hidden', !isGrid);
+
+        cardContainer.innerHTML = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dt = new Date(YEAR, mIdx, d);
+          const dc = mData.checks[String(d)] || {};
+          const card = document.createElement('div');
+          card.className = 'bg-[#181b21] border border-[#2a2f3a] rounded-2xl p-3.5 space-y-2.5';
+
+          const workoutHtml = WORKOUT_CHECKS.map(function (c) {
+            const checked = !!dc[c.id];
+            return '<button type="button" data-check-day="' + d + '" data-check-key="' + c.id + '" '
+              + 'class="tap-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold border text-left '
+              + (checked ? 'bg-[#facc15] text-black border-[#facc15]' : 'bg-[#0f1115] text-gray-300 border-[#2a2f3a]') + '">'
+              + (checked ? '✓ ' : '') + c.label + '</button>';
+          }).join('');
+
+          const mealHtml = MEAL_CHECKS.map(function (m) {
+            const checked = !!dc[m.id];
+            return '<button type="button" data-check-day="' + d + '" data-check-key="' + m.id + '" '
+              + 'class="tap-btn px-2 py-1 rounded-lg text-[10px] font-bold border '
+              + (checked ? 'bg-emerald-400 text-black border-emerald-400' : 'bg-[#0f1115] text-gray-400 border-[#2a2f3a]') + '">'
+              + (checked ? '✓ ' : '') + m.label + '</button>';
+          }).join('');
+
+          card.innerHTML = '<div class="flex items-center justify-between gap-2">'
+            + '<div class="font-extrabold text-sm text-white">' + d + ' ' + THAI_MONTHS[mIdx] + ' <span class="text-xs text-gray-400">(' + weekdayNames[dt.getDay()] + ')</span></div>'
+            + '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0f1115] border border-[#2a2f3a] text-[#facc15]">' + getDayScheduleTag(dt) + '</span>'
+            + '</div>'
+            + '<div class="flex flex-wrap gap-1.5">' + workoutHtml + '</div>'
+            + '<div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#222731]">' + mealHtml + '</div>';
+          cardContainer.appendChild(card);
+        }
+
+        const gridBody = document.getElementById('calendarGridBody');
+        gridBody.innerHTML = '';
+        for (let i = 0; i < mondayOffset; i++) {
+          const emptyCell = document.createElement('div');
+          emptyCell.className = 'min-h-[118px] bg-[#12151b]/60';
+          gridBody.appendChild(emptyCell);
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dc = mData.checks[String(d)] || {};
+          const cell = document.createElement('div');
+          cell.className = 'min-h-[118px] p-2 bg-[#181b21] flex flex-col justify-between gap-1.5';
+          const btns = WORKOUT_CHECKS.concat(MEAL_CHECKS).map(function (item) {
+            const checked = !!dc[item.id];
+            const isMeal = item.id.indexOf('meal_') === 0;
+            return '<button type="button" data-check-day="' + d + '" data-check-key="' + item.id + '" '
+              + 'class="tap-btn w-full px-1.5 py-0.5 rounded text-[10px] font-bold text-left truncate border '
+              + (checked
+                  ? (isMeal ? 'bg-emerald-400 text-black border-emerald-400' : 'bg-[#facc15] text-black border-[#facc15]')
+                  : 'bg-[#0f1115] text-gray-400 border-[#2a2f3a]') + '">'
+              + (checked ? '✓ ' : '') + item.label + '</button>';
+          }).join('');
+          cell.innerHTML = '<div class="text-xs font-extrabold text-white">' + d + '</div><div class="space-y-1">' + btns + '</div>';
+          gridBody.appendChild(cell);
+        }
+      }
+
+      function setPinStatus(msg, isError) {
+        const el = document.getElementById('pinSettingsStatus');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'rounded-xl px-3.5 py-2.5 text-xs font-bold '
+          + (isError ? 'bg-rose-500/15 border border-rose-500/40 text-rose-300' : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300');
+        el.classList.remove('hidden');
+      }
+
+      function bindEvents() {
+        document.getElementById('dismissErrorBtn').addEventListener('click', function () {
+          const b = document.getElementById('errorBanner');
+          b.classList.add('hidden');
+          b.classList.remove('flex');
+        });
+
+        document.getElementById('lockScreenBtn').addEventListener('click', function () {
+          setLockState(true, true);
+        });
+
+        document.getElementById('unlockSubmitBtn').addEventListener('click', async function () {
+          const inp = document.getElementById('unlockPinInput');
+          const status = document.getElementById('unlockStatusMsg');
+          const ok = await verifyPin(inp ? inp.value : '');
+          if (!ok) {
+            if (status) {
+              status.textContent = 'รหัส PIN ไม่ถูกต้อง (ค่าเริ่มต้นคือ 1234)';
+              status.classList.remove('hidden');
+            }
+            return;
+          }
+          if (status) status.classList.add('hidden');
+          setLockState(false, true);
+        });
+
+        document.getElementById('unlockPinInput').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('unlockSubmitBtn').click();
+          }
+        });
+
+        document.getElementById('forgotResetPinBtn').addEventListener('click', async function () {
+          await ensurePinRecord(true);
+          updatePinBadge();
+          const status = document.getElementById('unlockStatusMsg');
+          if (status) {
+            status.textContent = 'รีเซ็ต PIN กลับเป็น 1234 แล้ว กรอก 1234 เพื่อปลดล็อก';
+            status.className = 'rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-3.5 py-2.5 text-xs font-bold text-emerald-300';
+            status.classList.remove('hidden');
+          }
+        });
+
+        document.getElementById('openPinSettingsBtn').addEventListener('click', function () {
+          document.getElementById('currentPinVerifyInput').value = '';
+          document.getElementById('newPinInput').value = '';
+          document.getElementById('confirmNewPinInput').value = '';
+          document.getElementById('pinSettingsStatus').classList.add('hidden');
+          openModal('pinSettingsModal');
+        });
+
+        document.getElementById('lockOpenPinSettingsBtn').addEventListener('click', function () {
+          document.getElementById('currentPinVerifyInput').value = '';
+          document.getElementById('newPinInput').value = '';
+          document.getElementById('confirmNewPinInput').value = '';
+          document.getElementById('pinSettingsStatus').classList.add('hidden');
+          openModal('pinSettingsModal');
+        });
+
+        document.getElementById('closePinSettingsBtn').addEventListener('click', function () {
+          closeModal('pinSettingsModal');
+        });
+
+        document.getElementById('saveNewPinBtn').addEventListener('click', async function () {
+          const curVal = document.getElementById('currentPinVerifyInput').value.trim();
+          const newVal = document.getElementById('newPinInput').value.trim();
+          const confVal = document.getElementById('confirmNewPinInput').value.trim();
+
+          const verified = await verifyPin(curVal);
+          if (!verified) {
+            setPinStatus('รหัส PIN ปัจจุบันไม่ถูกต้อง', true);
+            return;
+          }
+          if (!/^[0-9A-Za-z]{4,12}$/.test(newVal)) {
+            setPinStatus('รหัส PIN ใหม่ต้องมีอย่างน้อย 4 ตัวอักษร/ตัวเลข', true);
+            return;
+          }
+          if (newVal !== confVal) {
+            setPinStatus('ยืนยันรหัส PIN ใหม่ไม่ตรงกัน', true);
+            return;
+          }
+
+          const salt = 'wc2027_pin_salt';
+          const hash = await hashPin(newVal, salt);
+          pinRecord = { salt: salt, hash: hash, isDefault: newVal === DEFAULT_PIN };
+          safeSet(PIN_KEY, JSON.stringify(pinRecord));
+          updatePinBadge();
+          setPinStatus('บันทึกรหัส PIN ใหม่เรียบร้อยแล้ว', false);
+          document.getElementById('currentPinVerifyInput').value = '';
+          document.getElementById('newPinInput').value = '';
+          document.getElementById('confirmNewPinInput').value = '';
+        });
+
+        document.getElementById('resetDefaultPinBtn').addEventListener('click', async function () {
+          await ensurePinRecord(true);
+          updatePinBadge();
+          setPinStatus('รีเซ็ต PIN กลับเป็น 1234 เรียบร้อยแล้ว', false);
+        });
+
+        document.getElementById('viewToggleBtn').addEventListener('click', function () {
+          appState.viewMode = appState.viewMode === 'grid' ? 'list' : 'grid';
+          saveState(false);
+          renderAll();
+        });
+
+        document.getElementById('openGuideBtn').addEventListener('click', function () {
+          renderGuideModal();
+          openModal('exerciseModal');
+        });
+
+        document.getElementById('resetMonthBtn').addEventListener('click', function () {
+          document.getElementById('confirmModalDesc').textContent =
+            'ข้อมูลเช็กลิสต์ น้ำหนัก และโน้ตของเดือน' + THAI_MONTHS[appState.currentMonth] + ' ' + YEAR + ' จะถูกลบทั้งหมด';
+          openModal('confirmModal');
+        });
+        document.getElementById('cancelResetBtn').addEventListener('click', function () { closeModal('confirmModal'); });
+        document.getElementById('confirmResetBtn').addEventListener('click', function () {
+          appState.data[getMonthKey(appState.currentMonth)] = { checks: {}, startWeight: '', endWeight: '', notes: '' };
+          saveState(true);
+          closeModal('confirmModal');
+          renderAll();
+        });
+
+        ['startWeightInput', 'endWeightInput', 'monthNotesInput'].forEach(function (id) {
+          document.getElementById(id).addEventListener('input', function () {
+            const mData = ensureMonthData(appState.currentMonth);
+            mData.startWeight = document.getElementById('startWeightInput').value;
+            mData.endWeight = document.getElementById('endWeightInput').value;
+            mData.notes = document.getElementById('monthNotesInput').value;
+            saveState(true);
+          });
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', function () {
+          const payload = JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            year: YEAR,
+            state: appState,
+            customImages: customImages
+          }, null, 2);
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'workout_checklist_2027_backup.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('importJsonBtn').addEventListener('click', function () {
+          document.getElementById('jsonImportInput').click();
+        });
+
+        document.getElementById('jsonImportInput').addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            try {
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              if (parsed && parsed.state && typeof parsed.state.data === 'object') {
+                appState.data = parsed.state.data;
+                if (typeof parsed.state.currentMonth === 'number') appState.currentMonth = parsed.state.currentMonth;
+                if (parsed.customImages && typeof parsed.customImages === 'object') customImages = parsed.customImages;
+                saveState(true);
+                saveImages();
+                renderAll();
+              } else {
+                showErrorBanner('ไฟล์ JSON ไม่ถูกต้อง');
+              }
+            } catch (_) {
+              showErrorBanner('ไม่สามารถอ่านไฟล์ JSON ได้');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        const imgInput = document.getElementById('exerciseImageInput');
+        imgInput.addEventListener('change', function (e) {
+          if (!pendingUploadExerciseId) return;
+          const file = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            customImages[pendingUploadExerciseId] = String(reader.result || '');
+            saveImages();
+            renderGuideModal();
+            if (activeLightboxExerciseId === pendingUploadExerciseId) {
+              openLightbox(pendingUploadExerciseId);
+            }
+            pendingUploadExerciseId = null;
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('lightboxUploadBtn').addEventListener('click', function () {
+          if (!activeLightboxExerciseId) return;
+          pendingUploadExerciseId = activeLightboxExerciseId;
+          imgInput.click();
+        });
+
+        document.getElementById('lightboxResetImgBtn').addEventListener('click', function () {
+          if (!activeLightboxExerciseId) return;
+          delete customImages[activeLightboxExerciseId];
+          saveImages();
+          renderGuideModal();
+          openLightbox(activeLightboxExerciseId);
+        });
+
+        document.addEventListener('click', function (e) {
+          const target = e.target;
+          if (!target || !target.closest) return;
+
+          if (target.id === 'closeGuideBtn' || target.id === 'exerciseModal') { closeModal('exerciseModal'); return; }
+          if (target.id === 'closeLightboxBtn' || target.id === 'lightboxModal') { activeLightboxExerciseId = null; closeModal('lightboxModal'); return; }
+          if (target.id === 'confirmModal') { closeModal('confirmModal'); return; }
+          if (target.id === 'pinSettingsModal') { closeModal('pinSettingsModal'); return; }
+
+          const monthBtn = target.closest('[data-month]');
+          if (monthBtn) {
+            appState.currentMonth = Number(monthBtn.getAttribute('data-month')) || 0;
+            saveState(false);
+            renderAll();
+            return;
+          }
+
+          const checkBtn = target.closest('[data-check-day]');
+          if (checkBtn) {
+            const day = String(checkBtn.getAttribute('data-check-day'));
+            const key = String(checkBtn.getAttribute('data-check-key'));
+            const mData = ensureMonthData(appState.currentMonth);
+            if (!mData.checks[day]) mData.checks[day] = {};
+            mData.checks[day][key] = !mData.checks[day][key];
+            saveState(true);
+            renderAll();
+            return;
+          }
+
+          const uploadBtn = target.closest('[data-upload-ex]');
+          if (uploadBtn) {
+            e.stopPropagation();
+            pendingUploadExerciseId = uploadBtn.getAttribute('data-upload-ex');
+            imgInput.click();
+            return;
+          }
+
+          const lbCard = target.closest('[data-open-lightbox]');
+          if (lbCard) {
+            openLightbox(lbCard.getAttribute('data-open-lightbox'));
+          }
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          if (!document.getElementById('lightboxModal').classList.contains('hidden')) {
+            activeLightboxExerciseId = null;
+            closeModal('lightboxModal');
+          } else if (!document.getElementById('confirmModal').classList.contains('hidden')) {
+            closeModal('confirmModal');
+          } else if (!document.getElementById('pinSettingsModal').classList.contains('hidden')) {
+            closeModal('pinSettingsModal');
+          } else if (!document.getElementById('exerciseModal').classList.contains('hidden')) {
+            closeModal('exerciseModal');
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        if (window.__WC2027_BOOTED__) return;
+        window.__WC2027_BOOTED__ = true;
+
+        hideAllModals();
+        loadState();
+        loadImages();
+        await ensurePinRecord(false);
+        updatePinBadge();
+        bindEvents();
+        renderAll();
+
+        const wasLocked = safeGet(LOCK_STATE_KEY) === '1';
+        setLockState(wasLocked, false);
+      });
+    })();
+  </script>
+</body>
+</html>

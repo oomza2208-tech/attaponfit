@@ -1,0 +1,17 @@
+{
+  "exportedAt": "2026-12-26T07:14:14.373Z",
+  "year": 2027,
+  "state": {
+    "currentMonth": 0,
+    "viewMode": "list",
+    "data": {
+      "2027-01": {
+        "checks": {},
+        "startWeight": "",
+        "endWeight": "",
+        "notes": ""
+      }
+    }
+  },
+  "customImages": {}
+}
